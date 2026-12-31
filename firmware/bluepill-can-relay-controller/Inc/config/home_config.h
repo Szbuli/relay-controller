@@ -9,6 +9,7 @@
 #define CONFIG_HOME_CONFIG_H_
 
 #include "cmsis_os.h"
+#include "stm32f1xx_hal.h"
 
 #define ADDRESS_DEVICE_ID_PART_0 0
 #define ADDRESS_DEVICE_ID_PART_1 1
@@ -19,10 +20,10 @@
 #define STM32_UUID_16 ((uint16_t *)0x1FFF7A10)
 
 #define VERSION_MAJOR 1
-#define VERSION_MINOR 0
+#define VERSION_MINOR 1
 #define VERSION_PATCH 0
 
-#define DEVICE_TYPE_ID_ALARM_CONTROLLER 2
+#define DEVICE_TYPE_ID_RELAY_CONTROLLER 2
 
 typedef struct {
 	uint8_t listenForDeviceIdMode;
@@ -35,7 +36,7 @@ typedef struct {
 extern HomeConfig homeConfig;
 
 void checkAndDoFactoryResetIfNeeded();
-void readConfigOnStartup();
+HAL_StatusTypeDef readConfigOnStartup();
 void factoryReset();
 void configureTamper(uint8_t state);
 void configureHeartbeat(uint8_t state);

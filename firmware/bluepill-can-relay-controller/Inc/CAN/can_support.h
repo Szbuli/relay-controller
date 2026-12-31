@@ -20,12 +20,13 @@ void putCanMessageToQueueFromInterrupt(uint32_t stdId, uint8_t *dataArray, uint8
 HAL_StatusTypeDef initCan(osMessageQId canQueueHandleArgument, osMessageQId CAN_RECEIVE_QUEUEHandleArgument);
 void sendCANMessageFromQueue();
 void receiveCANMessageFromQueue();
+uint8_t canBusRecovered();
 
 typedef struct {
-	uint8_t *data;
-	uint32_t topicId;
+	uint16_t topicId;
 	uint8_t DLC;
 	uint8_t RTR;
+	uint8_t data[8];
 } CAN_OBJECT;
 
 typedef struct {

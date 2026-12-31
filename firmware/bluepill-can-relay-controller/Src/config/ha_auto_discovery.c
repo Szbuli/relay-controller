@@ -23,7 +23,7 @@ void sendAutoDiscoveryMessageWithoutAvailability(uint16_t configTopicId, uint16_
 
 void publishConfigForAutoDiscovery() {
 	if (homeConfig.listenForDeviceIdMode == 0) {
-		uint8_t data[] = { VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, DEVICE_TYPE_ID_ALARM_CONTROLLER, 0, 0,
+		uint8_t data[] = { VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, DEVICE_TYPE_ID_RELAY_CONTROLLER, 0, 0,
 		RELAY_CONTROLLER_HEARTBEAT >> 8, RELAY_CONTROLLER_HEARTBEAT };
 
 		sendAutoDiscoveryMessageWithoutAvailability(RELAY_CONTROLLER_HA_STATUS_CONFIG, RELAY_CONTROLLER_HEARTBEAT, data);

@@ -1,4 +1,6 @@
+/build/
 /Debug/
-.settings
+.settings/*
+!.settings/bundles*.store.json
 .mxproject
 *.launch
