@@ -24,7 +24,7 @@ flowchart LR
 |---|---|
 | [firmware/bluepill-can-relay-controller](firmware/bluepill-can-relay-controller) | Firmware |
 | [firmware/bootloader](firmware/bootloader) | Bootloader that selects the firmware to start |
-| [firmware/tools](firmware/tools) | Build script and CAN updater |
+| [firmware/tools](firmware/tools) | Build script |
 | [firmware/tests](firmware/tests) | Tests that run the firmware in an emulator |
 | [board](board) | Autodesk EAGLE schematic and board |
 

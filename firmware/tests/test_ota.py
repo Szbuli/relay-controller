@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Tests the update with the real bootloader, ota.c and can_ota.py, in an emulated STM32F103.
 
-Needs the arm-none-eabi toolchain and "pip install unicorn". Run tools/build.py first.
+Needs the arm-none-eabi toolchain, "pip install unicorn" and a clone of smart-gateway next to this repository,
+or its path in the environment variable SMART_GATEWAY. Run tools/build.py first.
 """
 
+import os
 import pathlib
 import random
 import struct
@@ -16,7 +18,8 @@ from unicorn import UC_ARCH_ARM, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MODE_MC
 from unicorn.arm_const import UC_ARM_REG_MSP, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M3
 
 FIRMWARE = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(FIRMWARE / "tools"))
+SMART_GATEWAY = pathlib.Path(os.environ.get("SMART_GATEWAY", FIRMWARE.parent.parent / "smart-gateway"))
+sys.path[:0] = [str(FIRMWARE / "tools"), str(SMART_GATEWAY / "firmware/can-ota")]
 import build  # noqa: E402
 import can_ota  # noqa: E402
 

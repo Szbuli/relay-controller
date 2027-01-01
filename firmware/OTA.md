@@ -9,22 +9,8 @@ A board can be updated from the gateway, without opening its box. The relays kee
 The board needs a firmware that was flashed once with an ST-LINK from the `.hex` file, see [Build and flash](../README.md#build-and-flash).
 
 1. Raise the version in `home_config.h` and run `python firmware/tools/build.py`.
-2. Copy `firmware/tools/can_ota.py` and `firmware/build/relay-controller-<version>.ota` to the gateway.
-3. Run this on the gateway, with the device ID of the board:
-
-   ```sh
-   python3 can_ota.py update 5 relay-controller-1.1.0.ota
-   ```
-
-The updater watches the new firmware for 20 seconds and then confirms it. Do not interrupt it: without the confirmation the board returns to the previous version. An interrupted update can be started again.
-
-`python3 can_ota.py info relay-controller 5` shows the version that a board is running.
-
-`mqtt-gateway` can keep running. It logs about 150 `conversion config not found` warnings during an update, because it does not know the replies of the board. They are harmless.
-
-A package can be installed only on the type of device that it was built for. The updater and the board both check this before they erase anything.
-
-Anyone with access to the CAN bus can install a firmware, because the packages are not signed.
+2. Copy `firmware/build/relay-controller-<version>.ota` to the gateway.
+3. Install it on the gateway with [can-ota](https://github.com/Szbuli/smart-gateway/blob/master/firmware/can-ota/README.md), which is part of the smart-gateway repository. The name of this board there is `relay-controller`.
 
 ## How it works
 
@@ -46,28 +32,13 @@ After the confirmation there is no automatic return. The settings in the EEPROM 
 
 ## Protocol
 
-The frames have the usual extended ID, with these topic IDs. They are not in `config.csv` of the gateway. Devices of different types can have the same device ID, so each type needs its own topic IDs: the relay controller uses 310-312, the alarm controller 300-302.
-
-| Topic ID | Direction | Contents |
-|---|---|---|
-| 310 | to the board | byte 0: command, then its parameters |
-| 311 | to the board | byte 0: frame number within the block, bytes 1-7: data |
-| 312 | from the board | byte 0: command, byte 1: status (0 is success), then the result |
-
-| Command | Parameters | Result |
-|---|---|---|
-| 1 info | | device type, slot, on trial, version (3 bytes) |
-| 2 begin | device type, size (2 bytes), CRC-32 (4 bytes) | |
-| 3 resync | | offset of the next block (2 bytes) |
-| 4 end | | |
-| 5 restart | | |
-| 6 confirm | | |
-
-Numbers are little-endian. The image is sent in blocks of 256 bytes. After each block the board sends a reply with command 16 and the offset of the next block. If it does not arrive, the updater asks for the offset with *resync* and continues from there.
+The board uses the topic IDs 310-312. The commands and the package are described in [can-ota](https://github.com/Szbuli/smart-gateway/blob/master/firmware/can-ota/README.md#protocol), because they are the same for every type of device.
 
 ## Tests
 
 The tests run the real bootloader and update code in an emulated microcontroller. They cover lost frames, faulty firmware and power cuts. `test_can_send.py` covers the messages of the firmware during a CAN outage, `test_settings.py` the settings when the EEPROM has errors, and `test_tamper.py` the tamper switch.
+
+`test_ota.py` uses `can_ota.py` from a clone of smart-gateway next to this repository. If yours is elsewhere, set its path in the environment variable `SMART_GATEWAY`.
 
 ```sh
 pip install unicorn

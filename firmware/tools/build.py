@@ -2,7 +2,7 @@
 """Builds the release files of the relay controller into firmware/build.
 
 relay-controller-<version>.hex  bootloader and firmware, for the first flashing with an ST-LINK
-relay-controller-<version>.ota  update package for can_ota.py
+relay-controller-<version>.ota  update package for can-ota in the smart-gateway repository
 """
 
 import argparse

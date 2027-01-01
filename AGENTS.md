@@ -7,7 +7,7 @@ STM32F103C8T6 firmware (C, FreeRTOS, STM32 HAL) and EAGLE board of a CAN control
 ```sh
 python firmware/tools/build.py          # release files in firmware/build
 pip install unicorn                     # once, for the tests
-python firmware/tests/test_ota.py       # about a minute
+python firmware/tests/test_ota.py       # about a minute, needs a clone of smart-gateway next to this repository
 python firmware/tests/test_can_send.py
 python firmware/tests/test_settings.py
 python firmware/tests/test_tamper.py
@@ -29,10 +29,10 @@ python firmware/tests/test_tamper.py
 ## Keep in mind
 
 - The relays switch real loads. They must stay off from the reset until the first command, and must change only on a command. Every restart switches them off, so do not add restarts without a reason.
-- CAN IDs, payload layouts and byte order are a contract with [smart-gateway](https://github.com/Szbuli/smart-gateway/blob/master/docs/can-protocol.md). Its `config.csv` is the authoritative ID list. Ask before changing any of these. The IDs 310-312 of the update are only in `can-ids.h` and `can_ota.py`.
+- CAN IDs, payload layouts and byte order are a contract with [smart-gateway](https://github.com/Szbuli/smart-gateway/blob/master/docs/can-protocol.md). Its `config.csv` is the authoritative ID list. Ask before changing any of these. The IDs 310-312 of the update are only in `can-ids.h` and in `firmware/can-ota/can_ota.py` of smart-gateway.
 - The device type is 2. The alarm controller is 1, and an update package is refused by the other type.
 - The bootloader cannot be updated over CAN. Changing it, the slot addresses or the trailer in `ota_flash.h` means opening every box. The addresses are repeated in `build.py`, `slot.ld` and `bootloader.ld`.
-- `firmware/bootloader`, `ota_flash.c`, `ota_flash.h` and `firmware/tools/can_ota.py` are the same as in [alarm-controller](https://github.com/Szbuli/alarm-controller), and `ota.c` differs only in the names of the constants. Make a fix in both repositories.
+- `firmware/bootloader`, `ota_flash.c` and `ota_flash.h` are the same as in [alarm-controller](https://github.com/Szbuli/alarm-controller), and `ota.c` differs only in the names of the constants. Make a fix in both repositories.
 - The bootloader starts the watchdog, so a task that blocks `watchdogTask` for about 17 seconds restarts the board.
 - The bootloader sets the vector table. `SystemInit()` must not set `VTOR`; `test_ota.py` checks this.
 - A new version must be able to read the EEPROM settings of the previous one, and the other way round, because an update can be rolled back. The addresses are in `home_config.h`.
