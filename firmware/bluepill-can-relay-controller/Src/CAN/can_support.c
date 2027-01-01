@@ -12,9 +12,12 @@
 #include "home_config.h"
 #include "eeprom.h"
 #include "relay.h"
+#include "ota/ota.h"
 
-osMessageQId canQueueHandle;
-osMessageQId CAN_RECEIVE_QUEUEHandle;
+#define SEND_TIMEOUT_MS 1000
+
+osMessageQId canSendQueueHandle;
+osMessageQId canReceiveQueueHandle;
 
 CAN_TxHeaderTypeDef TxHeader;
 CAN_RxHeaderTypeDef RxHeader;
@@ -22,26 +25,9 @@ uint8_t TxData[8];
 uint8_t RxData[8];
 uint32_t TxMailbox;
 
-HAL_StatusTypeDef initCan(osMessageQId canQueueHandleArgument, osMessageQId CAN_RECEIVE_QUEUEHandleArgument) {
+static volatile uint8_t busRecovered;
 
-	canQueueHandle = canQueueHandleArgument;
-	CAN_RECEIVE_QUEUEHandle = CAN_RECEIVE_QUEUEHandleArgument;
-
-	if (CAN_RECEIVE_QUEUEHandle == NULL) {
-		home_error(CAN_RX_QUEUE_CANNOT_BE_CREATED);
-		/* Queue was not created and must not be used. */
-		return HAL_ERROR;
-	}
-	if (canQueueHandle == NULL) {
-		home_error(CAN_TX_QUEUE_CANNOT_BE_CREATED);
-		/* Queue was not created and must not be used. */
-		return HAL_ERROR;
-	}
-
-	//with extension id
-	TxHeader.IDE = CAN_ID_EXT;
-	TxHeader.TransmitGlobalTime = DISABLE;
-
+static HAL_StatusTypeDef startCan() {
 	//filter for room specific
 	CAN_FilterTypeDef sFilterConfig;
 	sFilterConfig.FilterBank = 0;
@@ -60,9 +46,6 @@ HAL_StatusTypeDef initCan(osMessageQId canQueueHandleArgument, osMessageQId CAN_
 
 	sFilterConfig.FilterFIFOAssignment = CAN_RX_FIFO0;
 	sFilterConfig.FilterActivation = ENABLE;
-	if (HAL_CAN_ConfigFilter(&MY_CAN, &sFilterConfig) != HAL_OK) {
-		return HAL_ERROR;
-	}
 
 	//filter for broadcast
 	/*sFilterConfig.FilterBank = 1;
@@ -72,51 +55,61 @@ HAL_StatusTypeDef initCan(osMessageQId canQueueHandleArgument, osMessageQId CAN_
 	 return HAL_ERROR;
 	 }*/
 
-	if (HAL_CAN_Start(&MY_CAN) != HAL_OK) {
+	if (HAL_CAN_ConfigFilter(&MY_CAN, &sFilterConfig) != HAL_OK || HAL_CAN_Start(&MY_CAN) != HAL_OK
+			|| HAL_CAN_ActivateNotification(&MY_CAN, CAN_IT_RX_FIFO0_MSG_PENDING) != HAL_OK) {
 		home_error(CAN_INIT_FAILED);
+		return HAL_ERROR;
+	}
+	return HAL_OK;
+}
+
+HAL_StatusTypeDef initCan(osMessageQId canSendQueueHandleArgument, osMessageQId canReceiveQueueHandleArgument) {
+
+	canSendQueueHandle = canSendQueueHandleArgument;
+	canReceiveQueueHandle = canReceiveQueueHandleArgument;
+
+	if (canReceiveQueueHandle == NULL) {
+		home_error(CAN_RX_QUEUE_CANNOT_BE_CREATED);
+		/* Queue was not created and must not be used. */
+		return HAL_ERROR;
+	}
+	if (canSendQueueHandle == NULL) {
+		home_error(CAN_TX_QUEUE_CANNOT_BE_CREATED);
+		/* Queue was not created and must not be used. */
+		return HAL_ERROR;
 	}
 
-	if (HAL_CAN_ActivateNotification(&MY_CAN, CAN_IT_RX_FIFO0_MSG_PENDING) != HAL_OK) {
-		home_error(CAN_INIT_FAILED);
-	}
+	//with extension id
+	TxHeader.IDE = CAN_ID_EXT;
+	TxHeader.TransmitGlobalTime = DISABLE;
+
+	startCan();
 
 	return HAL_OK;
 }
 
-CAN_OBJECT* wrapCanMessage(uint32_t stdId, uint8_t *dataArray, uint8_t dataLength, uint8_t RTR) {
+static CAN_OBJECT wrapCanMessage(uint16_t topicId, uint8_t *dataArray, uint8_t dataLength, uint8_t RTR) {
 	assert_param(dataLength <= 8);
 
-	vTaskSuspendAll();
-	uint8_t *array = (uint8_t*) pvPortMalloc(dataLength * sizeof(uint8_t));
-
+	CAN_OBJECT canMessage = { .topicId = topicId, .DLC = dataLength, .RTR = RTR };
 	for (uint8_t i = 0; i < dataLength; i++) {
-		array[i] = dataArray[i];
+		canMessage.data[i] = dataArray[i];
 	}
-
-	CAN_OBJECT *canMessage = (CAN_OBJECT*) pvPortMalloc(sizeof(CAN_OBJECT));
-	xTaskResumeAll();
-
-	canMessage->topicId = stdId;
-	canMessage->DLC = dataLength;
-	canMessage->RTR = RTR;
-	canMessage->data = array;
-
 	return canMessage;
-
 }
 
 void putCanMessageToQueue(uint32_t stdId, uint8_t *dataArray, uint8_t dataLength, uint8_t RTR) {
-	CAN_OBJECT *canMessage = wrapCanMessage(stdId, dataArray, dataLength, RTR);
-	xQueueSend(canQueueHandle, &canMessage, (TickType_t ) 0);
+	CAN_OBJECT canMessage = wrapCanMessage(stdId, dataArray, dataLength, RTR);
+	xQueueSend(canSendQueueHandle, &canMessage, (TickType_t ) 0);
 }
 
 void putCanMessageToQueueFromInterrupt(uint32_t stdId, uint8_t *dataArray, uint8_t dataLength, uint8_t RTR) {
-	CAN_OBJECT *canMessage = wrapCanMessage(stdId, dataArray, dataLength, RTR);
+	CAN_OBJECT canMessage = wrapCanMessage(stdId, dataArray, dataLength, RTR);
 	/* We have not woken a task at the start of the ISR. */
 	BaseType_t xHigherPriorityTaskWoken;
 	xHigherPriorityTaskWoken = pdFALSE;
 
-	if (xQueueSendFromISR(canQueueHandle, &canMessage, &xHigherPriorityTaskWoken) == errQUEUE_FULL) {
+	if (xQueueSendFromISR(canSendQueueHandle, &canMessage, &xHigherPriorityTaskWoken) == errQUEUE_FULL) {
 		home_error(CAN_TX_QUEUE_FULL);
 	}
 
@@ -126,47 +119,84 @@ void putCanMessageToQueueFromInterrupt(uint32_t stdId, uint8_t *dataArray, uint8
 	portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
+static int sendMessage(const CAN_OBJECT *message) {
+	TxHeader.ExtId = (((uint32_t) message->topicId << 16) | homeConfig.deviceId);
+
+	for (uint8_t i = 0; i < message->DLC; i++) {
+		TxData[i] = message->data[i];
+	}
+
+	TxHeader.DLC = message->DLC;
+	TxHeader.RTR = message->RTR;
+
+	if (HAL_CAN_AddTxMessage(&MY_CAN, &TxHeader, TxData, &TxMailbox) != HAL_OK) {
+		home_error(CAN_FAILED_TX);
+		return 0;
+	}
+
+	for (uint16_t i = 0; i < SEND_TIMEOUT_MS; i++) {
+		if (!HAL_CAN_IsTxMessagePending(&MY_CAN, TxMailbox)) {
+			return 1;
+		}
+		osDelay(1);
+	}
+	HAL_CAN_AbortTxRequest(&MY_CAN, TxMailbox);
+	return 0;
+}
+
 void sendCANMessageFromQueue() {
-	if (canQueueHandle == NULL) {
+	if (canSendQueueHandle == NULL) {
 		vTaskDelete(NULL);
 	} else {
-		CAN_OBJECT *canObjectPointer;
+		CAN_OBJECT canObject;
+		uint8_t busAvailable = 1;
 		for (;;) {
-			if (xQueueReceive(canQueueHandle, &canObjectPointer, portMAX_DELAY)) {
-
-				TxHeader.ExtId = ((canObjectPointer->topicId << 16) | homeConfig.deviceId);
-
-				for (uint8_t i = 0; i < canObjectPointer->DLC; i++) {
-					TxData[i] = canObjectPointer->data[i];
+			// the start fails while the bus is stuck
+			if (HAL_CAN_GetState(&MY_CAN) != HAL_CAN_STATE_LISTENING
+					&& (HAL_CAN_Init(&MY_CAN) != HAL_OK || startCan() != HAL_OK)) {
+				xQueueReset(canSendQueueHandle);
+				busAvailable = 0;
+				osDelay(1000);
+				continue;
+			}
+			if (xQueueReceive(canSendQueueHandle, &canObject, portMAX_DELAY)) {
+				if (!sendMessage(&canObject)) {
+					// old states must not arrive after the outage
+					xQueueReset(canSendQueueHandle);
+					busAvailable = 0;
+				} else if (!busAvailable) {
+					busAvailable = 1;
+					busRecovered = 1;
 				}
-
-				TxHeader.DLC = canObjectPointer->DLC;
-				TxHeader.RTR = canObjectPointer->RTR;
-
-				while (HAL_CAN_GetTxMailboxesFreeLevel(&MY_CAN) == 0) {
-					osDelay(10);
-				}
-
-				HAL_StatusTypeDef status = HAL_CAN_AddTxMessage(&MY_CAN, &TxHeader, TxData, &TxMailbox);
-				if (status != HAL_OK) {
-					home_error(CAN_FAILED_TX);
-				}
-
-				//just free now, error handling required
-				vPortFree(canObjectPointer->data);
-				vPortFree(canObjectPointer);
 			}
 		}
 	}
 }
 
+uint8_t canBusRecovered() {
+	uint8_t recovered = busRecovered;
+	if (recovered) {
+		busRecovered = 0;
+	}
+	return recovered;
+}
+
+void otaSendReply(const uint8_t *data, uint8_t length) {
+	putCanMessageToQueue(RELAY_CONTROLLER_OTA_REPLY, (uint8_t*) data, length, CAN_RTR_DATA);
+}
+
+void otaRestart(void) {
+	osDelay(100);
+	HAL_NVIC_SystemReset();
+}
+
 void receiveCANMessageFromQueue() {
-	if (CAN_RECEIVE_QUEUEHandle == NULL) {
+	if (canReceiveQueueHandle == NULL) {
 		vTaskDelete(NULL);
 	} else {
 		RECEIVED_CAN_OBJECT receivedObject;
 		for (;;) {
-			if (xQueueReceive(CAN_RECEIVE_QUEUEHandle, &receivedObject, portMAX_DELAY)) {
+			if (xQueueReceive(canReceiveQueueHandle, &receivedObject, portMAX_DELAY)) {
 				uint16_t typeId = receivedObject.id >> 16;
 				//uint16_t homeId = receivedObject.id & 0xFFFF;
 
@@ -179,6 +209,10 @@ void receiveCANMessageFromQueue() {
 						HAL_NVIC_SystemReset();
 					}
 					continue;
+				} else if (typeId == RELAY_CONTROLLER_OTA_COMMAND || typeId == RELAY_CONTROLLER_OTA_DATA) {
+					const uint8_t data[8] = { receivedObject.data0, receivedObject.data1, receivedObject.data2, receivedObject.data3,
+							receivedObject.data4, receivedObject.data5, receivedObject.data6, receivedObject.data7 };
+					otaHandleMessage(typeId, data, receivedObject.DLC);
 				} else if (typeId == RELAY_CONTROLLER_FACTORY_RESET) {
 					factoryReset();
 					osDelay(100);
@@ -221,7 +255,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan) {
 	BaseType_t xHigherPriorityTaskWoken;
 	xHigherPriorityTaskWoken = pdFALSE;
 
-	if (xQueueSendFromISR(CAN_RECEIVE_QUEUEHandle, &receivedObject, &xHigherPriorityTaskWoken) == errQUEUE_FULL) {
+	if (xQueueSendFromISR(canReceiveQueueHandle, &receivedObject, &xHigherPriorityTaskWoken) == errQUEUE_FULL) {
 		home_error(CAN_RX_QUEUE_FULL);
 	}
 

@@ -11,6 +11,7 @@
 #define CAN_RX_QUEUE_FULL 17
 #define CAN_FAILED_RX 21
 #define CAN_FAILED_TX 22
+#define EEPROM_FAILED 30
 
 extern uint8_t home_debug_mode;
 

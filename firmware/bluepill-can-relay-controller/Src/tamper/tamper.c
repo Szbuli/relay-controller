@@ -17,7 +17,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 		return;
 	}
 
-	if (GPIO_Pin == TAMPER_Pin) {
+	if (GPIO_Pin == TAMPER_Pin && switchTask != NULL) {
 		BaseType_t xHigherPriorityTaskWoken = pdFALSE;
 		vTaskNotifyGiveFromISR(switchTask, &xHigherPriorityTaskWoken);
 		portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
@@ -32,15 +32,17 @@ HAL_StatusTypeDef initTamper() {
 }
 
 void processTamperEvents() {
+	if (homeConfig.tamper == 0) {
+		vTaskDelete(NULL);
+	}
 	for (;;) {
-		ulTaskNotifyTake( pdTRUE, portMAX_DELAY);
 		osDelay(debounceTimeMs);
 
-		GPIO_PinState tamper_state = HAL_GPIO_ReadPin(TAMPER_GPIO_Port, TAMPER_Pin);
+		// the switch is closed while the box is closed, so a cut wire counts as tampering
+		uint8_t tampered = HAL_GPIO_ReadPin(TAMPER_GPIO_Port, TAMPER_Pin) == GPIO_PIN_RESET;
+		putCanMessageToQueue(RELAY_CONTROLLER_TAMPER, &tampered, 1, CAN_RTR_DATA);
 
-		if (tamper_state == GPIO_PIN_RESET) {
-			putCanMessageToQueue(RELAY_CONTROLLER_TAMPER, NULL, 0, CAN_RTR_REMOTE);
-		}
-
+		//send state every 60 sec even if it is the same
+		ulTaskNotifyTake( pdTRUE, pdMS_TO_TICKS(60000));
 	}
 }

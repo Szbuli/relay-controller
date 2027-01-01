@@ -44,10 +44,18 @@ void checkAndDoFactoryResetIfNeeded() {
 	HAL_NVIC_SystemReset();
 }
 
-void readConfigOnStartup() {
-	homeConfig.deviceId = readByteEEPROM(ADDRESS_DEVICE_ID_PART_0) | readByteEEPROM(ADDRESS_DEVICE_ID_PART_1) << 8;
-	homeConfig.tamper = readByteEEPROM(ADDRESS_TAMPER);
-	homeConfig.heartbeat = readByteEEPROM(ADDRESS_HEARTBEAT);
+HAL_StatusTypeDef readConfigOnStartup() {
+	uint8_t deviceIdPart0;
+	uint8_t deviceIdPart1;
+
+	if (readByteEEPROM(ADDRESS_DEVICE_ID_PART_0, &deviceIdPart0) != HAL_OK
+			|| readByteEEPROM(ADDRESS_DEVICE_ID_PART_1, &deviceIdPart1) != HAL_OK
+			|| readByteEEPROM(ADDRESS_TAMPER, &homeConfig.tamper) != HAL_OK
+			|| readByteEEPROM(ADDRESS_HEARTBEAT, &homeConfig.heartbeat) != HAL_OK) {
+		return HAL_ERROR;
+	}
+	homeConfig.deviceId = deviceIdPart0 | deviceIdPart1 << 8;
+	return HAL_OK;
 }
 
 void factoryReset() {
@@ -57,16 +65,22 @@ void factoryReset() {
 	writeByteEEPROM(ADDRESS_HEARTBEAT, 1);
 }
 
-void configureTamper(uint8_t state) {
-	writeByteEEPROM(ADDRESS_TAMPER, state);
+static void saveSetting(uint16_t address, uint8_t value) {
+	uint8_t savedValue;
+	if (readByteEEPROM(address, &savedValue) == HAL_OK && savedValue == value) {
+		// a restart would switch off the relays
+		return;
+	}
+	writeByteEEPROM(address, value);
 
 	osDelay(100);
 	HAL_NVIC_SystemReset();
 }
 
-void configureHeartbeat(uint8_t state) {
-	writeByteEEPROM(ADDRESS_HEARTBEAT, state);
+void configureTamper(uint8_t state) {
+	saveSetting(ADDRESS_TAMPER, state);
+}
 
-	osDelay(100);
-	HAL_NVIC_SystemReset();
+void configureHeartbeat(uint8_t state) {
+	saveSetting(ADDRESS_HEARTBEAT, state);
 }
