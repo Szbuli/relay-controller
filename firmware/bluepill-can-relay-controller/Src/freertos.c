@@ -80,12 +80,14 @@ void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 void vApplicationGetIdleTaskMemory( StaticTask_t **ppxIdleTaskTCBBuffer, StackType_t **ppxIdleTaskStackBuffer, uint32_t *pulIdleTaskStackSize );
 
 /* USER CODE BEGIN PREPOSTSLEEP */
-__weak void PreSleepProcessing(uint32_t *ulExpectedIdleTime) {
-	/* place for user code */
+void PreSleepProcessing(uint32_t ulExpectedIdleTime) {
+	// configPRE_SLEEP_PROCESSING turns off the wfi of FreeRTOS
+	__DSB();
+	__WFI();
+	__ISB();
 }
 
-__weak void PostSleepProcessing(uint32_t *ulExpectedIdleTime) {
-	/* place for user code */
+void PostSleepProcessing(uint32_t ulExpectedIdleTime) {
 }
 /* USER CODE END PREPOSTSLEEP */
 

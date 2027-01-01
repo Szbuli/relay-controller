@@ -32,7 +32,6 @@ TRAILER_MAGIC = 0x3141544F
 CPU = ["-mcpu=cortex-m3", "-mthumb", "-mfloat-abi=soft"]
 CFLAGS = CPU + ["--specs=nano.specs", "-std=gnu11", "-ffunction-sections", "-fdata-sections", "-Wall",
                 "-DUSE_HAL_DRIVER", "-DSTM32F103xB"]
-SOURCE_FLAGS = {"port.c": ["-Wno-int-conversion"]}  # see CMakeLists.txt
 
 
 def find_toolchain(path):
@@ -65,8 +64,7 @@ def compile_all(gcc, sources, includes, optimization, directory):
     def compile_one(source):
         target = directory / ("_".join(source.relative_to(FIRMWARE).parts) + ".o")
         language = ["-x", "assembler-with-cpp"] if source.suffix == ".s" else []
-        result = run([gcc, *CFLAGS, optimization, *include_flags, *language,
-                      *SOURCE_FLAGS.get(source.name, []), "-c", source, "-o", target])
+        result = run([gcc, *CFLAGS, optimization, *include_flags, *language, "-c", source, "-o", target])
         if source.is_relative_to(APP / "Src") and result.stderr:
             print(result.stderr, end="")
         return target

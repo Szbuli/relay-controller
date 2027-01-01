@@ -1,4 +1,4 @@
-/* Links the firmware for a slot of the bootloader. Based on the generated STM32F103C8Tx_FLASH.ld. */
+/* Links the firmware for a slot of the bootloader. Based on the generated STM32F103xx_FLASH.ld. */
 
 /* Entry Point */
 ENTRY(Reset_Handler)

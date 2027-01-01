@@ -22,7 +22,7 @@ python firmware/tests/test_tamper.py
 - Own code: the subfolders of `Src` and `Inc`. Add new source files to `CMakeLists.txt`; `build.py` finds them by itself.
 - Generated code: the files directly in `Src` and `Inc`. Change them only between the `USER CODE` markers. Make every other change in the `.ioc` file as well, or the next generation reverts it.
 - `Drivers`, `Middlewares` and `cmake/stm32cubemx`: never edit.
-- `slot.ld` is the linker script in use. The generated `STM32F103C8Tx_FLASH.ld` is not used: it would place the firmware over the bootloader.
+- `slot.ld` is the linker script in use. The generated `STM32F103xx_FLASH.ld` is not used: it would place the firmware over the bootloader.
 
 `board/` holds EAGLE files; do not edit them as text.
 

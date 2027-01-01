@@ -21,8 +21,6 @@ endif()
 # Set the project name
 set(CMAKE_PROJECT_NAME bluepill-can-relay-controller)
 
-# Include toolchain file
-include("cmake/gcc-arm-none-eabi.cmake")
 
 # Enable compile command to ease indexing with e.g. clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
@@ -61,11 +59,6 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     Inc/ota
     Inc/relay
     Inc/tamper
-)
-
-# CubeMX declares the sleep hooks of FreeRTOS with a pointer parameter, GCC 14 and later reject the call
-set_source_files_properties(Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM3/port.c PROPERTIES
-    COMPILE_OPTIONS -Wno-int-conversion
 )
 
 set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/slot.ld)

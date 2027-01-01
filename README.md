@@ -118,7 +118,7 @@ Set `VERSION_MAJOR`, `VERSION_MINOR` and `VERSION_PATCH` in [home_config.h](firm
 
 The pin and peripheral settings are in `bluepill-can-relay-controller.ioc`, which [STM32CubeMX](https://www.st.com/en/development-tools/stm32cubemx.html) opens. Only changes to these need CubeMX. Put your own code between the `USER CODE` markers in generated files, or the next code generation deletes it.
 
-CubeMX overwrites `cmake/stm32cubemx/CMakeLists.txt`, which lists the generated sources. Add your own source files to `CMakeLists.txt` in the project folder. The firmware is linked with `slot.ld`, not with the generated `STM32F103C8Tx_FLASH.ld`.
+CubeMX overwrites `cmake/stm32cubemx/CMakeLists.txt`, which lists the generated sources. Add your own source files to `CMakeLists.txt` in the project folder. The firmware is linked with `slot.ld`, not with the generated `STM32F103xx_FLASH.ld`.
 
 ### Source code
 
